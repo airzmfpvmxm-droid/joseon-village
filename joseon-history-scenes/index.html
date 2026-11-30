@@ -111,10 +111,15 @@ h1,h2,.book-copy strong,.hero h1{font-family:"Noto Serif KR",Batang,serif}
 .feedback-actions button[hidden]{display:none}
 .feedback-actions button{margin-bottom:.55rem}
 .feedback[data-correct=false]{border-inline-start:3px solid #963e32;padding:.45rem .75rem}
+</style><style>
+#saving-dialog{position:fixed;inset:0;margin:auto;max-width:calc(100% - 2rem);padding:1.4rem clamp(1.5rem,6vw,3rem);border:1px solid #ded3bc;border-radius:1rem;background:#fffdf7;color:#173d35;box-shadow:0 12px 36px #0003;text-align:center;overscroll-behavior:contain}
+#saving-dialog::backdrop{background:rgba(18,32,28,.42)}
+#saving-message{margin:0;font-size:clamp(1.6rem,5vw,2.35rem);font-weight:700}
 </style></head>
 <body>
 <header><nav aria-label="주 메뉴"><a href="#home"><strong>장면으로 읽는 조선의 마지막 시기</strong></a><span><a href="#chapters">챕터 목록</a><a href="#timeline">시대 흐름</a></span></nav></header>
 <main id="app"></main>
+<dialog id="saving-dialog" aria-labelledby="saving-message"><p id="saving-message" role="status">학습 저장중..</p></dialog>
 <footer><div><a href="#teacher">교사용 영상 검토</a> · <a href="https://www.youtube.com/playlist?list=PLdyB3s37qpTP0mLUOcpb3iV_SSTYB9mox" target="_blank" rel="noopener">tvN DRAMA 공식 재생목록</a></div></footer>
 <script>const historySource = 'https://contents.history.go.kr/';
 const lessons = [
@@ -854,10 +859,30 @@ function lesson(index) {
   };
   if (records[index]?.done) showCompleted();
   answer.oninput = () => { if (!update(index,{answer:answer.value})) status.textContent = '이 브라우저에서 저장을 사용할 수 없어요.'; };
-  complete.onclick = () => {
-    const saved = update(index,{answer:answer.value,done:true});
-    if (saved) showCompleted();
-    status.textContent = saved?'완료 표시와 내 생각을 이 브라우저에 저장했어요.':'이 브라우저에서 저장을 사용할 수 없어요.';
+  const savingDialog = document.querySelector('#saving-dialog');
+  savingDialog.oncancel = event => event.preventDefault();
+  complete.onclick = async () => {
+    if (savingDialog.open) return;
+    const answerText = answer.value;
+    savingDialog.showModal();
+    complete.disabled = true;
+    try {
+      // Give the browser a frame to display the dialog before synchronous storage.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const saved = await update(index,{answer:answerText,done:true});
+      if (saved) {
+        showCompleted();
+        status.textContent = '완료 표시와 내 생각을 이 브라우저에 저장했어요.';
+      } else {
+        status.textContent = '학습 기록을 저장하지 못했어요. 다시 눌러 주세요.';
+      }
+    } catch {
+      status.textContent = '학습 기록을 저장하지 못했어요. 다시 눌러 주세요.';
+    } finally {
+      complete.disabled = false;
+      savingDialog.close();
+      complete.focus({preventScroll:true});
+    }
   };
 }
 const reviews = [
