@@ -864,6 +864,7 @@ function lesson(index) {
   complete.onclick = async () => {
     if (savingDialog.open) return;
     const answerText = answer.value;
+    const visibleUntil = performance.now() + 900;
     savingDialog.showModal();
     complete.disabled = true;
     try {
@@ -879,6 +880,7 @@ function lesson(index) {
     } catch {
       status.textContent = '학습 기록을 저장하지 못했어요. 다시 눌러 주세요.';
     } finally {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, visibleUntil - performance.now())));
       complete.disabled = false;
       savingDialog.close();
       complete.focus({preventScroll:true});
